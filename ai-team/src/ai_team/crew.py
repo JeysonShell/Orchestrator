@@ -13,7 +13,15 @@ from crewai.project import CrewBase, agent, crew, task
 from crewai_tools import DallETool, SerperDevTool
 from dotenv import load_dotenv
 
+from ai_team.agent_steps import CANONICAL_AGENT_STEPS, STEP_TASK_CONTEXT, validate_agent_steps
 from ai_team.tools.telegram_tool import TelegramNotifyTool
+
+_STEP_BINDINGS: dict[str, tuple[str, str]] = {
+    "seo": ("seo_specialist", "seo_task"),
+    "design": ("designer", "design_task"),
+    "smm": ("smm_specialist", "smm_task"),
+    "sales": ("sales_agent", "sales_task"),
+}
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 ENV_PATH = PROJECT_ROOT / ".env"
@@ -191,19 +199,62 @@ class AITeamCrew:
             print(f"Failed to assemble crew: {exc}")
             raise
 
-    def run(self, inputs: dict[str, Any]) -> Any:
+    def run(self, inputs: dict[str, Any], agent_steps: list[str] | None = None) -> Any:
         """
         Run the crew with the given inputs and save the final summary.
 
-        Expected input keys: event_name, event_description, niche.
+        Expected input keys: project_url, project_brief, event_name,
+        event_description, niche.
+
+        agent_steps: subset of seo, design, smm, sales (default: all).
         """
+        steps = validate_agent_steps(agent_steps or list(CANONICAL_AGENT_STEPS))
+        return self.run_selected(inputs, steps)
+
+    def run_selected(self, inputs: dict[str, Any], steps: list[str]) -> Any:
+        """Run only the selected agents/tasks in canonical order."""
+        ordered = validate_agent_steps(steps)
         print("Starting AI team crew run...")
+        print(f"Agents: {', '.join(ordered)}")
         print(f"Inputs: {list(inputs.keys())}")
 
         _ensure_output_dir()
+        self._clear_step_outputs(ordered)
+
+        task_by_step: dict[str, Task] = {}
+        tasks_list: list[Task] = []
+        agents_list: list[Agent] = []
+        agents_seen: set[int] = set()
+
+        for step in ordered:
+            agent_method_name, task_method_name = _STEP_BINDINGS[step]
+            agent = getattr(self, agent_method_name)()
+            task = getattr(self, task_method_name)()
+
+            context_steps = [
+                dep
+                for dep in STEP_TASK_CONTEXT.get(step, ())
+                if dep in ordered and dep in task_by_step
+            ]
+            if context_steps:
+                task.context = [task_by_step[dep] for dep in context_steps]
+
+            task_by_step[step] = task
+            tasks_list.append(task)
+
+            agent_key = id(agent)
+            if agent_key not in agents_seen:
+                agents_list.append(agent)
+                agents_seen.add(agent_key)
 
         try:
-            result = self.crew().kickoff(inputs=inputs)
+            crew = Crew(
+                agents=agents_list,
+                tasks=tasks_list,
+                process=Process.sequential,
+                verbose=True,
+            )
+            result = crew.kickoff(inputs=inputs)
         except Exception as exc:
             print(f"Crew run failed: {exc}")
             raise
@@ -211,6 +262,19 @@ class AITeamCrew:
         print("Crew run completed successfully.")
         self._save_final_result(result)
         return result
+
+    def _clear_step_outputs(self, steps: list[str]) -> None:
+        """Remove stale output files for steps that will run."""
+        filenames = {
+            "seo": "seo_task.md",
+            "design": "design_task.md",
+            "smm": "smm_task.md",
+            "sales": "sales_task.md",
+        }
+        for step in steps:
+            path = OUTPUT_DIR / filenames[step]
+            if path.is_file():
+                path.unlink()
 
     def _save_final_result(self, result: Any) -> None:
         """Persist the combined crew result to output/."""

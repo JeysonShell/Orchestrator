@@ -13,9 +13,16 @@ LogLevel = Literal["info", "warning", "error"]
 
 
 class CreateRunRequest(BaseModel):
-    event_name: str = Field(min_length=1)
-    event_description: str = Field(min_length=1)
+    project_url: str = Field(min_length=8, description="Ссылка на сайт или страницу проекта")
     niche: str = Field(min_length=1)
+    notes: str | None = Field(
+        default=None,
+        description="Дополнительные указания (необязательно)",
+    )
+    selected_agents: list[AgentStep] = Field(
+        min_length=1,
+        description="Агенты для запуска: seo, design, smm, sales",
+    )
 
 
 class CreateRunResponse(BaseModel):
@@ -31,9 +38,11 @@ class RunAgentState(BaseModel):
 
 class RunDetailResponse(BaseModel):
     id: str
+    project_url: str
     event_name: str
     event_description: str
     niche: str
+    selected_agents: list[AgentStep]
     status: RunStatus
     current_step: AgentStep | None
     progress: int

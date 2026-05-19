@@ -9,6 +9,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
+from ai_team.api.project_research import research_project_for_run
 from ai_team.api.store import STEP_ORDER, store
 from ai_team.crew import ENV_PATH, OUTPUT_DIR
 from ai_team.main import run as run_crew_cli
@@ -50,16 +51,31 @@ def execute_run(run_id: str) -> None:
     monitor.start()
 
     try:
-        for step, _, _ in STEP_ORDER:
+        run = store.get(run_id)
+        if not run:
+            return
+
+        research_project_for_run(run, extra_notes=run.user_notes)
+
+        run = store.get(run_id)
+        active_steps = store._steps_for_run(run) if run else []
+        for step, _, _ in active_steps:
             run = store.get(run_id)
             if run:
                 run.current_step = step
                 run.add_log(f"Старт этапа: {step}", agent=step)
 
+        run = store.get(run_id)
+        if not run:
+            return
+
         run_crew_cli(
+            project_url=run.project_url,
             event_name=run.event_name,
             event_description=run.event_description,
             niche=run.niche,
+            project_brief=run.project_brief,
+            agent_steps=run.selected_agents,
         )
 
         run = store.get(run_id)

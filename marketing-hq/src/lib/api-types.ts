@@ -2,13 +2,16 @@
 
 export type ApiRunStatus = "idle" | "running" | "success" | "error" | "partial";
 export type ApiAgentStep = "seo" | "design" | "smm" | "sales";
+
+export const API_AGENT_STEPS: ApiAgentStep[] = ["seo", "design", "smm", "sales"];
 export type ApiLogAgent = "seo" | "design" | "smm" | "sales" | "system";
 export type ApiLogLevel = "info" | "warning" | "error";
 
 export interface ApiCreateRunRequest {
-  event_name: string;
-  event_description: string;
+  project_url: string;
   niche: string;
+  notes?: string | null;
+  selected_agents: ApiAgentStep[];
 }
 
 export interface ApiCreateRunResponse {
@@ -24,9 +27,11 @@ export interface ApiRunAgent {
 
 export interface ApiRunDetail {
   id: string;
+  project_url: string;
   event_name: string;
   event_description: string;
   niche: string;
+  selected_agents: ApiAgentStep[];
   status: ApiRunStatus;
   current_step: ApiAgentStep | null;
   progress: number;

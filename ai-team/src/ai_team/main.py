@@ -35,23 +35,31 @@ def _save_result_to_file(result: Any) -> Path:
 
 
 def run(
+    project_url: str,
     event_name: str,
     event_description: str,
     niche: str,
+    project_brief: str = "",
+    agent_steps: list[str] | None = None,
 ) -> Any:
     """
-    Run the AI team crew for the given event.
+    Run the AI team crew for the given project.
 
     Args:
-        event_name: Event title.
-        event_description: Event description.
+        project_url: Public URL of the project page.
+        event_name: Title derived from the page (or manual).
+        event_description: Summary for agents.
         niche: Niche or category for SEO and sales targeting.
+        project_brief: Full text from page analysis.
+        agent_steps: Agents to run (seo, design, smm, sales). Default: all.
 
     Returns:
         Crew kickoff result object.
     """
     _load_environment()
 
+    if not project_url.strip():
+        raise ValueError("Параметр project_url не может быть пустым.")
     if not event_name.strip():
         raise ValueError("Параметр event_name не может быть пустым.")
     if not event_description.strip():
@@ -60,17 +68,22 @@ def run(
         raise ValueError("Параметр niche не может быть пустым.")
 
     inputs = {
+        "project_url": project_url.strip(),
         "event_name": event_name.strip(),
         "event_description": event_description.strip(),
         "niche": niche.strip(),
+        "project_brief": (project_brief or event_description).strip(),
     }
 
     print("Запуск AI-команды...")
-    print(f"  Мероприятие: {inputs['event_name']}")
+    print(f"  Проект: {inputs['event_name']}")
+    print(f"  URL: {inputs['project_url']}")
     print(f"  Ниша: {inputs['niche']}")
+    if agent_steps:
+        print(f"  Агенты: {', '.join(agent_steps)}")
 
     try:
-        result = AITeamCrew().run(inputs=inputs)
+        result = AITeamCrew().run(inputs=inputs, agent_steps=agent_steps)
     except EnvironmentError as exc:
         print(f"Ошибка конфигурации: {exc}")
         print("Проверьте файл .env (OPENAI_API_KEY, SERPER_API_KEY и др.).")
@@ -95,10 +108,18 @@ def run(
 
 if __name__ == "__main__":
     try:
+        from ai_team.project_analyzer import analyze_project_url
+
+        sample = analyze_project_url(
+            "https://example.com",
+            extra_notes="Тестовый запуск",
+        )
         run(
-            event_name="Концерт Иванова",
-            event_description="Живой концерт популярного исполнителя",
+            project_url=sample["project_url"],
+            event_name=sample["event_name"],
+            event_description=sample["event_description"],
             niche="концерты Москва",
+            project_brief=sample["project_brief"],
         )
     except KeyboardInterrupt:
         print("\nВыполнение прервано пользователем.")

@@ -14,6 +14,7 @@ import type {
   HistoryRunItem,
   HistoryRunStatus,
   ResultArtifact,
+  ResultTabId,
 } from "./types";
 import { mockAgents } from "./mock-data";
 
@@ -83,6 +84,8 @@ export function mapRunDetailToView(run: ApiRunDetail) {
 
   return {
     id: run.id,
+    projectUrl: run.project_url,
+    selectedAgents: run.selected_agents ?? [],
     eventName: run.event_name,
     eventDescription: run.event_description,
     niche: run.niche,
@@ -112,45 +115,58 @@ export function mapRunToActiveRun(run: ApiRunDetail): ActiveRun | null {
   };
 }
 
+const TAB_TO_AGENT: Record<string, string> = {
+  seo: "seo",
+  design: "design",
+  smm: "smm",
+  sales: "sales",
+};
+
 export function mapResultsToCampaignResults(
   runId: string,
   eventName: string,
   niche: string,
   results: ApiRunResults,
+  selectedAgents?: string[],
 ): CampaignResults {
-  const artifacts: ResultArtifact[] = [
+  const selected = new Set(selectedAgents ?? ["seo", "design", "smm", "sales"]);
+
+  const allArtifacts: ResultArtifact[] = [
     {
-      tabId: "seo",
+      tabId: "seo" as ResultTabId,
       label: "SEO",
       filename: "seo_task.md",
       markdown: results.seo_task_md,
     },
     {
-      tabId: "design",
+      tabId: "design" as ResultTabId,
       label: "Дизайн",
       filename: "design_task.md",
       markdown: results.design_task_md,
       imageUrl: results.banner_url ?? undefined,
     },
     {
-      tabId: "smm",
+      tabId: "smm" as ResultTabId,
       label: "SMM",
       filename: "smm_task.md",
       markdown: results.smm_task_md,
     },
     {
-      tabId: "sales",
+      tabId: "sales" as ResultTabId,
       label: "Продажи",
       filename: "sales_task.md",
       markdown: results.sales_task_md,
     },
     {
-      tabId: "summary",
+      tabId: "summary" as ResultTabId,
       label: "Итоговый отчёт",
       filename: `crew_result_${runId}.md`,
       markdown: results.final_report,
     },
   ];
+  const artifacts = allArtifacts.filter(
+    (a) => a.tabId === "summary" || selected.has(TAB_TO_AGENT[a.tabId] ?? ""),
+  );
 
   return { runId, eventName, niche, artifacts };
 }

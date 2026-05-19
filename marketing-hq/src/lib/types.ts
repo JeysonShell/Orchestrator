@@ -15,6 +15,8 @@ export type AgentAccent = "design" | "seo" | "smm" | "sales";
 
 export type ResultTabId = "seo" | "design" | "smm" | "sales" | "summary";
 
+export type AgentStepId = "seo" | "design" | "smm" | "sales";
+
 export interface Agent {
   id: string;
   name: string;
@@ -34,9 +36,10 @@ export interface DashboardStats {
 }
 
 export interface CampaignFormInput {
-  event_name: string;
-  event_description: string;
+  project_url: string;
   niche: string;
+  notes?: string;
+  selected_agents: AgentStepId[];
 }
 
 export interface Run {

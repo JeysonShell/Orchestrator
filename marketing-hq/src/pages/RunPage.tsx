@@ -1,6 +1,6 @@
 import { Link, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Radio } from "lucide-react";
+import { ArrowLeft, ExternalLink, Radio } from "lucide-react";
 import { AgentPipelineCard } from "@/components/AgentPipelineCard";
 import { CampaignFlowNav } from "@/components/CampaignFlowNav";
 import { ErrorState } from "@/components/ErrorState";
@@ -14,6 +14,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "@/lib/api-client";
 import { fetchRunLogs, fetchRunResults } from "@/lib/api";
+import { AGENT_OPTIONS } from "@/lib/agent-options";
 import { mapRunDetailToView } from "@/lib/mappers";
 import { useRunQuery } from "@/hooks/use-run-query";
 import type { ApiRunStatus } from "@/lib/api-types";
@@ -134,7 +135,29 @@ export function RunPage() {
               : "Кампания"}
         </div>
         <EventTitle as="h1">{run.eventName}</EventTitle>
+        {run.projectUrl ? (
+          <a
+            href={run.projectUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex max-w-full items-center gap-1.5 text-sm text-primary hover:underline"
+          >
+            <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden />
+            <span className="truncate">{run.projectUrl}</span>
+          </a>
+        ) : null}
         <p className="text-sm text-text-secondary break-words">{run.niche}</p>
+        {run.selectedAgents.length > 0 ? (
+          <p className="text-xs text-text-secondary">
+            Команда:{" "}
+            {run.selectedAgents
+              .map(
+                (id) =>
+                  AGENT_OPTIONS.find((o) => o.id === id)?.label ?? id,
+              )
+              .join(" · ")}
+          </p>
+        ) : null}
       </header>
 
       <RunOutcomeBanner

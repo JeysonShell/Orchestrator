@@ -31,9 +31,10 @@ export async function createRun(
   input: CampaignFormInput,
 ): Promise<{ runId: string }> {
   const body: ApiCreateRunRequest = {
-    event_name: input.event_name.trim(),
-    event_description: input.event_description.trim(),
+    project_url: input.project_url.trim(),
     niche: input.niche.trim(),
+    notes: input.notes?.trim() || null,
+    selected_agents: input.selected_agents,
   };
   const data = await apiRequest<ApiCreateRunResponse>("/api/runs", {
     method: "POST",
@@ -65,6 +66,7 @@ export async function fetchRunResults(runId: string): Promise<CampaignResults> {
     run.event_name,
     run.niche,
     results,
+    run.selected_agents,
   );
 }
 

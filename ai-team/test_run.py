@@ -16,11 +16,8 @@ OUTPUT_PATH = PROJECT_ROOT / "output" / "test_result.txt"
 
 REQUIRED_ENV_KEYS = ("OPENAI_API_KEY", "SERPER_API_KEY")
 
-TEST_INPUTS = {
-    "event_name": "Тест мероприятие",
-    "event_description": "Тестовое мероприятие для проверки системы",
-    "niche": "мероприятия тест",
-}
+TEST_PROJECT_URL = "https://example.com"
+TEST_NICHE = "мероприятия тест"
 
 
 def _setup_import_path() -> None:
@@ -55,7 +52,7 @@ def _validate_env_keys() -> None:
         print(f"   - {key}")
 
 
-def _print_formatted_result(result: object) -> None:
+def _print_formatted_result(result: object, inputs: dict) -> None:
     """Print crew result with readable formatting."""
     raw_output = getattr(result, "raw", str(result))
     separator = "=" * 60
@@ -63,8 +60,9 @@ def _print_formatted_result(result: object) -> None:
     print(f"\n{separator}")
     print(" AI TEAM — РЕЗУЛЬТАТ ТЕСТОВОГО ЗАПУСКА")
     print(separator)
-    print(f"\nМероприятие: {TEST_INPUTS['event_name']}")
-    print(f"Ниша:        {TEST_INPUTS['niche']}")
+    print(f"\nПроект: {inputs.get('event_name', '—')}")
+    print(f"URL:    {inputs.get('project_url', '—')}")
+    print(f"Ниша:   {inputs.get('niche', '—')}")
     print(f"\n{separator}\n")
     print(raw_output)
     print(f"\n{separator}\n")
@@ -87,15 +85,28 @@ def main() -> None:
     _validate_env_keys()
 
     from ai_team.crew import AITeamCrew
+    from ai_team.project_analyzer import analyze_project_url
+
+    print("\nИзучаем страницу проекта...")
+    try:
+        analyzed = analyze_project_url(TEST_PROJECT_URL, extra_notes="тестовый запуск")
+    except ValueError as exc:
+        print(f"❌ {exc}")
+        sys.exit(1)
+
+    inputs = {
+        **analyzed,
+        "niche": TEST_NICHE,
+    }
 
     print("\nПараметры теста:")
-    for key, value in TEST_INPUTS.items():
-        print(f"  {key}: {value}")
+    for key in ("project_url", "event_name", "niche"):
+        print(f"  {key}: {inputs[key]}")
 
     print("\nЗапуск crew (это может занять несколько минут)...\n")
 
     try:
-        result = AITeamCrew().run(inputs=TEST_INPUTS)
+        result = AITeamCrew().run(inputs=inputs)
     except KeyboardInterrupt:
         print("\nВыполнение прервано пользователем.")
         sys.exit(130)
@@ -106,7 +117,7 @@ def main() -> None:
         print(f"\n❌ Ошибка при выполнении crew: {exc}")
         sys.exit(1)
 
-    _print_formatted_result(result)
+    _print_formatted_result(result, inputs)
 
     try:
         output_path = _save_result(result)

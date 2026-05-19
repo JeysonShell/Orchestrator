@@ -1,3 +1,4 @@
+import { ALL_AGENT_IDS } from "./agent-options";
 import type { CampaignFormInput } from "./types";
 
 export interface CampaignExample {
@@ -7,30 +8,30 @@ export interface CampaignExample {
 
 export const campaignExamples: CampaignExample[] = [
   {
-    label: "Камерный джазовый концерт в Москве",
+    label: "Только SEO",
     values: {
-      event_name: "Камерный джазовый концерт в Москве",
-      event_description:
-        "Небольшой зал на 120 мест, живой джаз, акцент на атмосферу и продажу билетов через Telegram и VK.",
+      project_url: "https://example.com/event",
       niche: "Музыка и концерты",
+      notes: "Нужен анализ ключевых слов и meta",
+      selected_agents: ["seo"],
     },
   },
   {
-    label: "Конференция для предпринимателей",
+    label: "SMM + дизайн",
     values: {
-      event_name: "Конференция для предпринимателей",
-      event_description:
-        "Однодневная B2B-конференция: 6 спикеров, нетворкинг, продажа VIP-билетов и партнёрских пакетов.",
-      niche: "Бизнес и образование",
-    },
-  },
-  {
-    label: "Семейный городской фестиваль",
-    values: {
-      event_name: "Семейный городской фестиваль",
-      event_description:
-        "Открытая площадка, детская зона, фуд-корт, анонс в соцсетях и поиск локальных партнёров.",
+      project_url: "https://example.com/festival",
       niche: "Семейный досуг / фестивали",
+      notes: "Акцент на визуал и посты в соцсетях",
+      selected_agents: ["design", "smm"],
+    },
+  },
+  {
+    label: "Полная команда",
+    values: {
+      project_url: "https://example.com/conference",
+      niche: "Бизнес и образование",
+      notes: "",
+      selected_agents: [...ALL_AGENT_IDS],
     },
   },
 ];

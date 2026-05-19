@@ -8,6 +8,7 @@ from datetime import timezone
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
+from ai_team.agent_steps import validate_agent_steps
 from ai_team.api.runner import build_results_response, start_run_async
 from ai_team.api.schemas import (
     CreateRunRequest,
@@ -64,10 +65,23 @@ def _map_list_status(status: str) -> str:
 @app.post("/api/runs", response_model=CreateRunResponse)
 def create_run(body: CreateRunRequest) -> CreateRunResponse:
     try:
+        from ai_team.project_analyzer import _normalize_url
+
+        _normalize_url(body.project_url)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    try:
+        selected = validate_agent_steps(body.selected_agents)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    try:
         record = store.create_run(
-            body.event_name,
-            body.event_description,
+            body.project_url,
             body.niche,
+            notes=(body.notes or "").strip(),
+            selected_agents=selected,
         )
     except ValueError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
@@ -84,9 +98,11 @@ def get_run(run_id: str) -> RunDetailResponse:
 
     return RunDetailResponse(
         id=run.id,
+        project_url=run.project_url,
         event_name=run.event_name,
         event_description=run.event_description,
         niche=run.niche,
+        selected_agents=run.selected_agents,  # type: ignore[arg-type]
         status=run.status,  # type: ignore[arg-type]
         current_step=run.current_step,  # type: ignore[arg-type]
         progress=run.progress,

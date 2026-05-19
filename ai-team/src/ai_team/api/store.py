@@ -11,6 +11,7 @@ from pathlib import Path
 from threading import Lock
 from typing import Any
 
+from ai_team.agent_steps import CANONICAL_AGENT_STEPS, normalize_agent_steps
 from ai_team.crew import OUTPUT_DIR, PROJECT_ROOT
 
 RUNS_INDEX_PATH = PROJECT_ROOT / "output" / "runs_index.json"
@@ -42,9 +43,15 @@ def _iso(dt: datetime) -> str:
 @dataclass
 class RunRecord:
     id: str
+    project_url: str
     event_name: str
     event_description: str
     niche: str
+    user_notes: str = ""
+    project_brief: str = ""
+    selected_agents: list[str] = field(
+        default_factory=lambda: list(CANONICAL_AGENT_STEPS)
+    )
     status: str = "idle"
     current_step: str | None = None
     progress: int = 0
@@ -109,9 +116,15 @@ class RunStore:
             )
             record = RunRecord(
                 id=run_id,
+                project_url=item.get("project_url", ""),
                 event_name=item["event_name"],
                 event_description=item.get("event_description", ""),
                 niche=item["niche"],
+                user_notes=item.get("user_notes", ""),
+                project_brief=item.get("project_brief", ""),
+                selected_agents=normalize_agent_steps(
+                    item.get("selected_agents"),
+                ),
                 status=item.get("status", "success"),
                 current_step=item.get("current_step"),
                 progress=int(item.get("progress", 100)),
@@ -127,9 +140,13 @@ class RunStore:
             "runs": [
                 {
                     "id": r.id,
+                    "project_url": r.project_url,
                     "event_name": r.event_name,
                     "event_description": r.event_description,
                     "niche": r.niche,
+                    "user_notes": r.user_notes,
+                    "project_brief": r.project_brief,
+                    "selected_agents": r.selected_agents,
                     "status": r.status,
                     "current_step": r.current_step,
                     "progress": r.progress,
@@ -149,11 +166,16 @@ class RunStore:
             encoding="utf-8",
         )
 
+    def _steps_for_run(self, run: RunRecord) -> list[tuple[str, str, int]]:
+        selected = set(normalize_agent_steps(run.selected_agents))
+        return [item for item in STEP_ORDER if item[0] in selected]
+
     def create_run(
         self,
-        event_name: str,
-        event_description: str,
+        project_url: str,
         niche: str,
+        notes: str = "",
+        selected_agents: list[str] | None = None,
     ) -> RunRecord:
         with self._lock:
             if self._active_run_id and self._runs.get(self._active_run_id):
@@ -167,17 +189,24 @@ class RunStore:
             output_dir = RUNS_ROOT / run_id
             output_dir.mkdir(parents=True, exist_ok=True)
 
+            agents = normalize_agent_steps(selected_agents)
+            first_step = agents[0]
+
             record = RunRecord(
                 id=run_id,
-                event_name=event_name.strip(),
-                event_description=event_description.strip(),
+                project_url=project_url.strip(),
+                event_name="Изучение проекта…",
+                event_description="",
                 niche=niche.strip(),
+                user_notes=notes.strip(),
+                selected_agents=agents,
                 status="running",
-                current_step="seo",
-                progress=5,
+                current_step=first_step,
+                progress=2,
                 output_dir=output_dir,
             )
-            record.add_log("Запуск AI-команды", agent="system")
+            labels = ", ".join(agents)
+            record.add_log(f"Запуск AI-команды: {labels}", agent="system")
             self._runs[run_id] = record
             self._active_run_id = run_id
             self._save_index()
@@ -195,9 +224,14 @@ class RunStore:
 
     def update_progress_from_files(self, run: RunRecord) -> None:
         """Sync progress from global output files during an active crew run."""
+        steps = self._steps_for_run(run)
+        if not steps:
+            return
         progress = 5
-        current_step: str | None = "seo"
-        for step, filename, step_progress in STEP_ORDER:
+        current_step: str | None = steps[0][0]
+        total = len(steps)
+        for index, (step, filename, _) in enumerate(steps):
+            step_progress = int(10 + ((index + 1) / total) * 85)
             global_file = OUTPUT_DIR / filename
             if global_file.is_file():
                 progress = step_progress
@@ -230,7 +264,7 @@ class RunStore:
 
     def _copy_outputs(self, run: RunRecord) -> None:
         OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-        for _, filename, _ in STEP_ORDER:
+        for _, filename, _ in self._steps_for_run(run):
             src = OUTPUT_DIR / filename
             if src.is_file():
                 shutil.copy2(src, run.output_path(filename))
@@ -243,27 +277,27 @@ class RunStore:
             break
 
     def _resolve_final_status(self, run: RunRecord) -> str:
-        files = [
-            run.read_text_if_exists("seo_task.md"),
-            run.read_text_if_exists("design_task.md"),
-            run.read_text_if_exists("smm_task.md"),
-            run.read_text_if_exists("sales_task.md"),
-        ]
+        steps = self._steps_for_run(run)
+        files = [run.read_text_if_exists(filename) for _, filename, _ in steps]
         present = sum(1 for f in files if f)
-        if present >= 4:
+        expected = len(steps)
+        if present >= expected and expected > 0:
             return "success"
         if present >= 1:
             return "partial"
         return "error"
 
     def build_agents(self, run: RunRecord) -> list[dict[str, Any]]:
-        step_index = {s: i for i, (s, _, _) in enumerate(STEP_ORDER)}
+        steps = self._steps_for_run(run)
+        step_index = {s: i for i, (s, _, _) in enumerate(steps)}
         current_idx = (
-            step_index.get(run.current_step, -1) if run.current_step else 3
+            step_index.get(run.current_step, -1)
+            if run.current_step
+            else len(steps) - 1
         )
 
         agents: list[dict[str, Any]] = []
-        for step, filename, step_progress in STEP_ORDER:
+        for step, filename, step_progress in steps:
             agent_id, name = AGENT_META[step]
             file_ok = run.output_path(filename).is_file()
             if run.status == "running":
