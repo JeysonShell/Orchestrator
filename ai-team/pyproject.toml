@@ -1,0 +1,27 @@
+[project]
+name = "ai-team"
+version = "0.1.0"
+description = "Multi-agent AI system based on CrewAI"
+requires-python = ">=3.11"
+dependencies = [
+    "crewai>=0.152.0",
+    "crewai-tools>=0.38.0",
+    "python-dotenv>=1.0.0",
+    "python-telegram-bot>=21.0.0",
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.32.0",
+    "pydantic>=2.0.0",
+]
+
+[project.scripts]
+ai-team-api = "ai_team.api.main:main"
+
+[build-system]
+requires = ["setuptools>=68.0.0"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+ai_team = ["config/*.yaml"]
